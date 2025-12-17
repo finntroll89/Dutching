@@ -1,118 +1,172 @@
-
 let oddCount = 4;
+const MAX_ODDS = 30;
+const MAX_VALOR = 100000000000;
 
-function adicionarOdd() {
-    oddCount++;
+/* ======================
+   INICIALIZAÇÃO
+====================== */
+document.addEventListener("DOMContentLoaded", () => {
+    bindOdds();
+});
 
-    const oddsTable = document.getElementById('oddsTable');
-
-    const newRow = document.createElement('tr');
-    const newOddCell = document.createElement('td');
-    newOddCell.innerHTML = `<span class="odd-number">${oddCount}°</span> <input type="text" class="odd" step="0.01" oninput="calcularDutching(); formatOddInput(this)">`;
-    
-    const newInvestimentoCell = document.createElement('td');
-    newInvestimentoCell.className = 'investimento';
-
-    const newRetornoCell = document.createElement('td');
-    newRetornoCell.className = 'retorno';
-
-    newRow.appendChild(newOddCell);
-    newRow.appendChild(newInvestimentoCell);
-    newRow.appendChild(newRetornoCell);
-
-    oddsTable.appendChild(newRow);
+/* ======================
+   LIGAR EVENTOS NAS ODDS
+====================== */
+function bindOdds() {
+    document.querySelectorAll(".odd").forEach(input => {
+        input.oninput = () => {
+            formatOddInput(input);
+            calcularDutching();
+        };
+    });
 }
 
-function calcularDutching() {
-    let investimentoTotal = parseFloat(document.getElementById('investimento').value.replace(/\./g, '').replace(',', '.'));
-    if (isNaN(investimentoTotal) || investimentoTotal <= 0) return;
-
-    let odds = document.querySelectorAll('.odd');
-    let totalProbabilidade = 0;
-    let totalInvestimento = 0;
-    let totalRetorno = 0;
-    let oddsValidas = false;
-
-    // Calcular a probabilidade total
-    odds.forEach((oddInput) => {
-        let odd = parseFloat(oddInput.value.replace(",", "."));
-        if (!isNaN(odd) && odd > 0) {
-            totalProbabilidade += 1 / odd;
-            oddsValidas = true;
-        }
-    });
-
-    // Se não houver odds válidas, limpar os resultados e sair da função
-    if (!oddsValidas) {
-        document.getElementById('lucro').innerHTML = '';
-        document.getElementById('retorno').innerHTML = '';
+/* ======================
+   ADICIONAR ODD (SEM COLUNA COPIAR)
+====================== */
+function adicionarOdd() {
+    if (oddCount >= MAX_ODDS) {
+        alert("Limite máximo de 30 odds atingido.");
         return;
     }
 
-    // Calcular o investimento e retorno para cada odd
-    odds.forEach((oddInput) => {
-        let odd = parseFloat(oddInput.value.replace(",", "."));
+    oddCount++;
+
+    const table = document.getElementById("oddsTable");
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+        <td>
+            <span class="odd-number">${oddCount}°</span>
+            <input type="text" class="odd">
+        </td>
+        <td class="investimento"></td>
+        <td class="retorno"></td>
+    `;
+
+    table.appendChild(tr);
+    bindOdds();
+}
+
+/* ======================
+   CÁLCULO DUTCHING
+====================== */
+function calcularDutching() {
+    const investimentoInput = document.getElementById("investimento");
+
+    let investimentoTotal = parseFloat(
+        investimentoInput.value.replace(/\./g, "").replace(",", ".")
+    );
+
+    if (isNaN(investimentoTotal) || investimentoTotal <= 0) return;
+
+    const odds = document.querySelectorAll(".odd");
+    let totalProb = 0;
+    let retornoFinal = 0;
+
+    odds.forEach(o => {
+        let odd = parseFloat(o.value.replace(/\./g, "").replace(",", "."));
+        if (!isNaN(odd) && odd > 0) totalProb += 1 / odd;
+    });
+
+    if (totalProb === 0) return;
+
+    odds.forEach(o => {
+        let odd = parseFloat(o.value.replace(/\./g, "").replace(",", "."));
+        const tr = o.closest("tr");
+        const investimentoTd = tr.querySelector(".investimento");
+        const retornoTd = tr.querySelector(".retorno");
+
         if (isNaN(odd) || odd <= 0) {
-            oddInput.parentElement.nextElementSibling.innerHTML = '';
-            oddInput.parentElement.nextElementSibling.nextElementSibling.innerHTML = '';
+            investimentoTd.innerHTML = "";
+            retornoTd.innerHTML = "";
             return;
         }
 
-        let probabilidade = 1 / odd;
-        let investimento = (investimentoTotal * probabilidade) / totalProbabilidade;
+        let investimento = (investimentoTotal / totalProb) * (1 / odd);
         let retorno = investimento * odd;
-        
-        totalInvestimento += investimento;
-        totalRetorno = retorno;  // O retorno será o mesmo para todas as odds no dutching
+        retornoFinal = retorno;
 
-        oddInput.parentElement.nextElementSibling.innerHTML = investimento.toFixed(2);
-        oddInput.parentElement.nextElementSibling.nextElementSibling.innerHTML = retorno.toFixed(2);
+        investimentoTd.innerHTML = `
+            <div class="investimento-box">
+                <span class="investimento-valor">
+                    ${investimento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                </span>
+                <button class="copy-btn" onclick="copiarTexto(this)" title="Copiar valor">📋</button>
+            </div>
+        `;
+
+        retornoTd.innerText = retorno.toLocaleString("pt-BR", {
+            minimumFractionDigits: 2
+        });
     });
 
-    let lucro = totalRetorno - investimentoTotal;
+    const lucro = retornoFinal - investimentoTotal;
 
-    document.getElementById('lucro').innerHTML = lucro >= 0 ? `Lucro: R$ ${lucro.toFixed(2)}` : `Perda: R$ ${lucro.toFixed(2)}`;
-    document.getElementById('lucro').className = lucro >= 0 ? 'result profit' : 'result loss';
-    document.getElementById('retorno').innerHTML = `Retorno total: R$ ${totalRetorno.toFixed(2)}`;
+    document.getElementById("lucro").className =
+        lucro >= 0 ? "result profit" : "result loss";
+
+    document.getElementById("lucro").innerText =
+        (lucro >= 0 ? "Lucro: R$ " : "Perda: R$ ") +
+        Math.abs(lucro).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+
+    document.getElementById("retorno").innerText =
+        "Retorno total: R$ " +
+        retornoFinal.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 }
 
+/* ======================
+   FORMATAÇÃO + LIMITES
+====================== */
 function formatOddInput(input) {
-    let value = input.value.replace(/[^\d]/g, ''); // Remove qualquer coisa que não seja número
-    let floatValue = parseFloat(value) / 100; // Converte o valor em decimal
-    input.value = isNaN(floatValue) ? '' : floatValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let raw = input.value.replace(/[^\d]/g, "");
+    let num = parseFloat(raw) / 100;
+    if (num > MAX_VALOR) num = MAX_VALOR;
+
+    input.value = isNaN(num)
+        ? ""
+        : num.toLocaleString("pt-BR", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+          });
 }
 
 function formatInvestimento(input) {
-    let value = input.value.replace(/[^\d]/g, ''); // Remove tudo que não seja número
-    let intValue = parseFloat(value) / 100; // Divide por 100 para garantir a vírgula automática
-    input.value = intValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    calcularDutching(); // Atualiza os cálculos
+    let raw = input.value.replace(/[^\d]/g, "");
+    let num = parseFloat(raw) / 100;
+    if (num > MAX_VALOR) num = MAX_VALOR;
+
+    input.value = num.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+
+    calcularDutching();
 }
 
-document.querySelectorAll('.odd').forEach(input => {
-    input.addEventListener('input', function() {
-        formatOddInput(this); // Aplica a formatação quando o usuário digitar
-        calcularDutching(); // Recalcula o dutching após a formatação
-    });
-});
+/* ======================
+   COPIAR (INVESTIMENTO)
+====================== */
+function copiarTexto(btn) {
+    const valor = btn.previousElementSibling.innerText;
+    navigator.clipboard.writeText(valor);
 
+    btn.innerText = "✔";
+    setTimeout(() => (btn.innerText = "📋"), 1000);
+}
+
+/* ======================
+   COPIAR PIX / CRIPTO / PICPAY
+====================== */
+function copyText(texto) {
+    navigator.clipboard.writeText(texto);
+    alert("Copiado!");
+}
+
+/* ======================
+   REINICIAR TUDO (ABSOLUTO)
+====================== */
 function reiniciarCalculadora() {
-    document.getElementById('investimento').value = "0";
-    document.querySelectorAll('.odd').forEach(input => {
-        input.value = '';
-        input.parentElement.nextElementSibling.innerHTML = '';
-        input.parentElement.nextElementSibling.nextElementSibling.innerHTML = '';
-    });
-    document.getElementById('lucro').innerHTML = '';
-    document.getElementById('retorno').innerHTML = '';
+    window.location.reload();
 }
 
-function copyToClipboard(elementId) {
-    // Obtém o texto da tag <p> sem incluir o botão
-    var text = document.getElementById(elementId).childNodes[0].nodeValue.trim();
-    navigator.clipboard.writeText(text).then(function() {
-        alert('Texto copiado: ' + text);
-    }, function() {
-        alert('Erro ao copiar o texto.');
-    });
-}
